@@ -66,8 +66,12 @@ body {
 /* Map, warmed up to match the rest of the app */
 .maplibregl-map { font-family: inherit; }
 .maplibregl-popup-content { padding: 0 !important; border-radius: 20px !important; box-shadow: 0 16px 40px -12px rgba(45, 27, 18, 0.35) !important; }
+/* The location button sits in the corner, with the map credit just above it */
+.map-locate { bottom: var(--map-corner); }
+.maplibregl-ctrl-bottom-right { bottom: calc(var(--map-corner) + 3rem) !important; }
+:root { --map-corner: 1rem; }
 @media (max-width: 767px) {
-  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 6rem) !important; }
+  :root { --map-corner: calc(env(safe-area-inset-bottom) + 6.25rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
