@@ -1,16 +1,18 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronRight, MapPin, Mic, PencilLine, Sparkles, Square, Video } from 'lucide-react';
+import { ArrowLeft, ChevronRight, LocateFixed, Mic, PencilLine, Sparkles, Square, Video } from 'lucide-react';
 import { useCoupleCode } from '../hooks/useCoupleCode';
 import { addPlace, uploadPhoto, geocodeAddress } from '../lib/places';
 import CategoryPicker from './CategoryPicker';
 import StarRating from './StarRating';
 import PhotoUpload from './PhotoUpload';
 import MenuItems from './MenuItems';
+import PlaceSearchInput from './PlaceSearchInput';
 import { Chip, Spinner, Toggle } from './ui';
 import { CATEGORIES } from '../lib/categories';
 import { today } from '../lib/dates';
+import { LatLon, addressAt, getLocation } from '../lib/search';
 import { Category, MenuItem, Place, PriceRange } from '../types';
 
 const PRICES: { value: PriceRange; label: string }[] = [
@@ -60,46 +62,39 @@ export default function AddPlaceForm({ restaurant }: { restaurant?: Place }) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
-  const [suggestions, setSuggestions] = useState<{ label: string; lat: number; lon: number }[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [resolvedGeo, setResolvedGeo] = useState<{ latitude: number; longitude: number; address: string } | null>(
     restaurant && (restaurant.latitude !== 0 || restaurant.longitude !== 0)
       ? { latitude: restaurant.latitude, longitude: restaurant.longitude, address: restaurant.address }
       : null,
   );
-  const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
-  const addressRef = useRef<HTMLInputElement>(null);
+  const [userLocation, setUserLocation] = useState<LatLon | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
 
   useEffect(() => {
     if (restaurant) return;
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => setUserLocation({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-      () => {},
-    );
+    getLocation().then(setUserLocation, () => {});
   }, []);
 
-  useEffect(() => {
-    if (restaurant) return;
-    if (address.length < 3) { setSuggestions([]); return; }
-    const timer = setTimeout(async () => {
-      try {
-        const locationBias = userLocation ? `&bias=proximity:${userLocation.lon},${userLocation.lat}` : '';
-        const res = await fetch(
-          `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(address)}&limit=5&apiKey=1a55e66d967e4215a1fe6e70b9ab046b${locationBias}`,
-        );
-        const data = await res.json();
-        setSuggestions(
-          data.features.map((f: any) => ({
-            label: f.properties.formatted,
-            lat: f.properties.lat,
-            lon: f.properties.lon,
-          })),
-        );
-        setShowSuggestions(true);
-      } catch { /* ignore */ }
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [address]);
+  function applyAddress(text: string, at: LatLon) {
+    setAddress(text);
+    setResolvedGeo({ latitude: at.lat, longitude: at.lon, address: text });
+    setLocationError('');
+  }
+
+  async function fillCurrentLocation() {
+    setLocating(true);
+    setLocationError('');
+    try {
+      const here = await getLocation({ enableHighAccuracy: true, timeout: 10_000 });
+      setUserLocation(here);
+      applyAddress(await addressAt(here), here);
+    } catch (err: any) {
+      setLocationError(err?.code === 1 ? 'Location access is off for this site.' : 'Couldn’t find your location. Try again.');
+    } finally {
+      setLocating(false);
+    }
+  }
 
   // ── AI helpers ──────────────────────────────────────────────────────────────
 
@@ -447,55 +442,43 @@ export default function AddPlaceForm({ restaurant }: { restaurant?: Place }) {
             <Toggle label="Add to wishlist" checked={isWishlist} onChange={setIsWishlist} />
 
             <Field label="Name">
-              <input
-                required
-                type="text"
+              <PlaceSearchInput
+                label="Name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
                 placeholder="Le Petit Café"
-                aria-label="Name"
-                className="field"
+                venuesOnly
+                location={userLocation}
+                onChange={setName}
+                onSelect={(r) => {
+                  setName(r.name);
+                  applyAddress(r.address, r);
+                  if (r.category) setCategory(r.category);
+                }}
               />
             </Field>
 
             <Field label="Address">
-              <div className="relative">
-                <input
-                  ref={addressRef}
-                  required
-                  type="text"
-                  value={address}
-                  onChange={(e) => { setAddress(e.target.value); setResolvedGeo(null); }}
-                  onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-                  onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                  onKeyDown={(e) => e.key === 'Escape' && setShowSuggestions(false)}
-                  placeholder="Street or neighborhood"
-                  aria-label="Address"
-                  className="field"
-                  autoComplete="off"
-                />
-                {showSuggestions && suggestions.length > 0 && (
-                  <div className="absolute inset-x-0 top-full z-20 mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-float">
-                    {suggestions.map((s, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          setAddress(s.label);
-                          setResolvedGeo({ latitude: s.lat, longitude: s.lon, address: s.label });
-                          setShowSuggestions(false);
-                          addressRef.current?.blur();
-                        }}
-                        className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-sm text-brown-dark hover:bg-rose-50"
-                      >
-                        <MapPin size={16} className="flex-shrink-0 text-primary" aria-hidden />
-                        <span className="truncate">{s.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <PlaceSearchInput
+                label="Address"
+                value={address}
+                placeholder="Street or neighborhood"
+                location={userLocation}
+                onChange={(text) => { setAddress(text); setResolvedGeo(null); }}
+                onSelect={(r) => {
+                  applyAddress(r.address, r);
+                  if (r.name && !name.trim()) setName(r.name);
+                }}
+              />
+              <button
+                type="button"
+                onClick={fillCurrentLocation}
+                disabled={locating}
+                className="mt-1 flex items-center gap-2 py-2 text-[15px] font-semibold text-primary disabled:opacity-60"
+              >
+                <LocateFixed size={17} aria-hidden />
+                {locating ? 'Finding you…' : 'Use current location'}
+              </button>
+              {locationError && <p role="alert" className="text-sm text-brown-mid">{locationError}</p>}
             </Field>
 
             <Field label="Category">

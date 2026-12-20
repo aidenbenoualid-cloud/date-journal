@@ -1,19 +1,27 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useCoupleCode } from '../../../hooks/useCoupleCode';
 import { usePlaces } from '../../../hooks/usePlaces';
 import { Category } from '../../../types';
 import { groupByRestaurant } from '../../../lib/visits';
-import { CATEGORIES } from '../../../lib/categories';
-import { CategoryChip, Chip } from '../../../components/ui';
+import { CATEGORIES, categoryOf } from '../../../lib/categories';
+import { CategoryChip, Chip, ChipRow } from '../../../components/ui';
 
-const LeafletMap = dynamic(() => import('../../../components/LeafletMap'), { ssr: false });
+const PlacesMap = dynamic(() => import('../../../components/PlacesMap'), { ssr: false });
 
 export default function MapPage() {
   const { coupleCode } = useCoupleCode();
   const { visited, loading } = usePlaces(coupleCode);
   const [filter, setFilter] = useState<Category | 'all'>('all');
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  function choose(next: Category | 'all') {
+    setFilter(next);
+    setFiltersOpen(false);
+  }
 
   const restaurants = [...groupByRestaurant(visited).values()];
   const filtered = filter === 'all' ? restaurants : restaurants.filter((r) => r.latest.category === filter);
@@ -28,15 +36,29 @@ export default function MapPage() {
           <h1 className="page-title">Our Map</h1>
           <span className="text-sm font-medium text-brown-mid">{filtered.length} {filtered.length === 1 ? 'place' : 'places'}</span>
         </div>
-        <div className="no-scrollbar pointer-events-auto mt-4 flex gap-2 overflow-x-auto px-5 py-1">
-          <Chip active={filter === 'all'} onClick={() => setFilter('all')}>All</Chip>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+          aria-expanded={filtersOpen}
+          aria-controls="map-filters"
+          className="pointer-events-auto ml-5 mt-3 flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-brown-dark shadow-card md:hidden"
+        >
+          <SlidersHorizontal size={16} className="text-primary" aria-hidden />
+          Filters
+          {filter !== 'all' && <span className="font-medium text-primary">{categoryOf(filter).label}</span>}
+          <ChevronDown size={17} className={`text-brown-light transition-transform ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+        <div id="map-filters" className={`pointer-events-auto mt-2 px-5 md:mt-4 md:block ${filtersOpen ? '' : 'hidden'}`}>
+          <ChipRow>
+          <Chip active={filter === 'all'} onClick={() => choose('all')}>All</Chip>
           {CATEGORIES.map((c) => (
-            <CategoryChip key={c} category={c} active={filter === c} onClick={() => setFilter(c)} />
+            <CategoryChip key={c} category={c} active={filter === c} onClick={() => choose(c)} />
           ))}
+          </ChipRow>
         </div>
       </div>
 
-      <LeafletMap restaurants={filtered} />
+      <PlacesMap restaurants={filtered} />
 
       {!loading && visited.length === 0 && (
         <div className="panel absolute inset-x-5 bottom-32 z-10 p-5 text-center font-medium text-brown-dark md:bottom-8">

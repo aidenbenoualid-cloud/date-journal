@@ -110,10 +110,10 @@ export default function JournalPage() {
             ))}
           </ChipRow>
         )}
-        <ChipRow>
+        <div className="grid grid-cols-6 gap-1.5 py-1 md:flex md:gap-2">
           {[0, 5, 4, 3, 2, 1].map((r) => (
-            <Chip key={r} active={ratingFilter === r} onClick={() => setRatingFilter(r)}>
-              {r === 0 ? 'Any rating' : (
+            <Chip key={r} active={ratingFilter === r} onClick={() => setRatingFilter(r)} className="justify-center !px-0 md:!px-4">
+              {r === 0 ? 'Any' : (
                 <>
                   {r}
                   <Star size={14} className={ratingFilter === r ? 'fill-white text-white' : 'fill-amber-400 text-amber-400'} aria-label="stars" />
@@ -121,7 +121,7 @@ export default function JournalPage() {
               )}
             </Chip>
           ))}
-        </ChipRow>
+        </div>
       </div>
 
       {loading ? (

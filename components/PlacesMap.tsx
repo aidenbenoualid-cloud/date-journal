@@ -1,0 +1,122 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Map, MapRef, Marker, Popup, useMap } from '@vis.gl/react-maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { StyleSpecification } from 'maplibre-gl';
+import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
+import { categoryOf } from '../lib/categories';
+import { loadMapStyle } from '../lib/mapStyle';
+import { Restaurant } from '../lib/visits';
+import { Place } from '../types';
+import StarRating from './StarRating';
+
+// Lives inside the map so it can frame the pins right away, before any tiles load
+function FitPins({ places }: { places: Place[] }) {
+  const { current: map } = useMap();
+  const hasFitted = useRef(false);
+  const points = places.map((p) => `${p.latitude},${p.longitude}`).join('|');
+
+  useEffect(() => {
+    if (!map || !places.length) return;
+    const lats = places.map((p) => p.latitude);
+    const lons = places.map((p) => p.longitude);
+    map.fitBounds(
+      [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+      { padding: { top: 170, bottom: 130, left: 48, right: 48 }, maxZoom: 15, duration: hasFitted.current ? 700 : 0 },
+    );
+    hasFitted.current = true;
+  }, [map, points]);
+
+  return null;
+}
+
+export default function PlacesMap({ restaurants }: { restaurants: Restaurant[] }) {
+  const mapRef = useRef<MapRef>(null);
+  const [style, setStyle] = useState<StyleSpecification | string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+
+  useEffect(() => { loadMapStyle().then(setStyle); }, []);
+
+  const pins = useMemo(() => restaurants.flatMap((r) => {
+    const place = r.visits.find((v) => v.latitude !== 0 || v.longitude !== 0);
+    return place ? [{ ...r, place }] : [];
+  }), [restaurants]);
+
+  const open = pins.find((p) => p.key === openKey);
+
+  if (!style) return <div className="h-full w-full bg-cream" />;
+
+  return (
+    <Map
+      ref={mapRef}
+      mapStyle={style}
+      initialViewState={{ longitude: -73.57, latitude: 45.5, zoom: 11 }}
+      style={{ width: '100%', height: '100%' }}
+      attributionControl={{ compact: true }}
+      dragRotate={false}
+      pitchWithRotate={false}
+      touchPitch={false}
+      onLoad={(e) => e.target.touchZoomRotate.disableRotation()}
+      onClick={() => setOpenKey(null)}
+    >
+      <FitPins places={pins.map((p) => p.place)} />
+      {pins.map(({ key, place }) => {
+        const { color, icon: Icon } = categoryOf(place.category);
+        return (
+          <Marker
+            key={key}
+            longitude={place.longitude}
+            latitude={place.latitude}
+            anchor="bottom"
+            style={{ zIndex: key === openKey ? 2 : 1 }}
+            onClick={(e) => {
+              e.originalEvent.stopPropagation();
+              setOpenKey(key);
+              mapRef.current?.easeTo({ center: [place.longitude, place.latitude], offset: [0, 40], duration: 450 });
+            }}
+          >
+            <button
+              type="button"
+              aria-label={place.name}
+              className={`relative block h-12 w-10 origin-bottom transition-transform ${key === openKey ? 'scale-125' : 'hover:scale-110'}`}
+            >
+              <span
+                className="absolute left-0 top-0 flex h-10 w-10 -rotate-45 items-center justify-center border-[2.5px] border-white"
+                style={{ backgroundColor: color, borderRadius: '50% 50% 50% 6px', boxShadow: '-3px 4px 10px rgba(45,27,18,0.28)' }}
+              >
+                <Icon size={18} color="#fff" className="rotate-45" aria-hidden />
+              </span>
+            </button>
+          </Marker>
+        );
+      })}
+
+      {open && (
+        <Popup
+          key={open.key}
+          longitude={open.place.longitude}
+          latitude={open.place.latitude}
+          anchor="bottom"
+          offset={64}
+          closeButton={false}
+          closeOnClick={false}
+          maxWidth="none"
+          style={{ zIndex: 3 }}
+        >
+          <Link href={`/place/${open.latest.id}`} className="flex w-60 items-center gap-2 p-4 text-brown-dark">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-display text-base font-semibold">{open.latest.name}</span>
+              <span className="mb-1.5 block truncate text-xs text-brown-light">{open.place.address}</span>
+              <span className="flex items-center gap-2 text-xs text-brown-mid">
+                <StarRating value={Math.round(open.rating)} readonly size="sm" />
+                {open.visits.length > 1 && `${open.visits.length} visits`}
+              </span>
+            </span>
+            <ChevronRight size={18} className="flex-shrink-0 text-primary" aria-hidden />
+          </Link>
+        </Popup>
+      )}
+    </Map>
+  );
+}

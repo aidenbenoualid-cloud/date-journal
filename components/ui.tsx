@@ -2,15 +2,15 @@
 import { Heart, type LucideIcon } from 'lucide-react';
 import { categoryOf } from '../lib/categories';
 
-export function Chip({ active, onClick, children }: {
-  active: boolean; onClick: () => void; children: React.ReactNode;
+export function Chip({ active, onClick, children, className = '' }: {
+  active: boolean; onClick: () => void; children: React.ReactNode; className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition active:scale-95 ${
+      className={`inline-flex h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition active:scale-95 ${className} ${
         active
           ? 'border-primary bg-primary text-white'
           : 'border-line bg-white text-brown-mid hover:border-rose-300'
@@ -34,7 +34,7 @@ export function CategoryChip({ category, active, onClick }: {
 }
 
 export function ChipRow({ children }: { children: React.ReactNode }) {
-  return <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 py-1">{children}</div>;
+  return <div className="flex flex-wrap gap-2 py-1">{children}</div>;
 }
 
 export function CategoryTile({ category, size = 48 }: { category: string; size?: number }) {

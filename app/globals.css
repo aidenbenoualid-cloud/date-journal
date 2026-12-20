@@ -4,7 +4,21 @@
 
 html, body {
   height: 100%;
+  overflow-x: clip;
 }
+
+/* iPhones zoom in on fields under 16px, and size date fields wider than the screen */
+@media (max-width: 767px) {
+  input, textarea, select { font-size: 16px !important; }
+}
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3rem;
+}
+input[type='date']::-webkit-date-and-time-value { text-align: left; }
 
 body {
   -webkit-tap-highlight-color: transparent;
@@ -45,22 +59,16 @@ body {
   }
 }
 
-@layer utilities {
-  .no-scrollbar { scrollbar-width: none; }
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-}
-
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #EDD5C8; border-radius: 99px; }
 
 /* Map, warmed up to match the rest of the app */
-body .leaflet-container { background: #F3EAE1; font-family: inherit; }
-.leaflet-tile-pane { filter: saturate(0.3) sepia(0.2) brightness(1.03); opacity: 0.72; }
-.leaflet-container .leaflet-popup-content-wrapper { border-radius: 20px; box-shadow: 0 16px 40px -12px rgba(45, 27, 18, 0.35); }
-.leaflet-container .leaflet-popup-content { margin: 0; }
-.leaflet-container .leaflet-popup-content p { margin: 0; }
-.leaflet-popup-tip { box-shadow: none; }
+.maplibregl-map { font-family: inherit; }
+.maplibregl-popup-content { padding: 0 !important; border-radius: 20px !important; box-shadow: 0 16px 40px -12px rgba(45, 27, 18, 0.35) !important; }
+@media (max-width: 767px) {
+  .maplibregl-ctrl-bottom-right { bottom: calc(env(safe-area-inset-bottom) + 6rem) !important; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
