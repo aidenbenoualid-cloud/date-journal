@@ -6,11 +6,12 @@ import StarRating from './StarRating';
 import { CategoryTile, IconButton } from './ui';
 import { useCoupleCode } from '../hooks/useCoupleCode';
 import { setFavorite } from '../lib/places';
+import { formatMiles } from '../lib/search';
 import { Restaurant } from '../lib/visits';
 import { PRICE, categoryOf } from '../lib/categories';
 import { fmtDate } from '../lib/dates';
 
-export default function PlaceCard({ place, restaurant }: { place: Place; restaurant?: Restaurant }) {
+export default function PlaceCard({ place, restaurant, miles }: { place: Place; restaurant?: Restaurant; miles?: number }) {
   const { coupleCode } = useCoupleCode();
   const { label, color, icon: Icon } = categoryOf(place.category);
   const [firstDish, ...otherDishes] = place.menuItems;
@@ -52,6 +53,7 @@ export default function PlaceCard({ place, restaurant }: { place: Place; restaur
             {label}
           </span>
           <span>{PRICE[place.priceRange]}</span>
+          {miles !== undefined && <span className="font-semibold text-primary">{formatMiles(miles)}</span>}
           {visits.length > 1 && <span>Visit {visitNumber}</span>}
           {place.occasion && <span className="font-medium text-amber-600">{place.occasion}</span>}
         </div>

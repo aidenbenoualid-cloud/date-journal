@@ -31,6 +31,30 @@ function FitPins({ places }: { places: Place[] }) {
   return null;
 }
 
+function CurrentLocation() {
+  const [here, setHere] = useState<{ latitude: number; longitude: number } | null>(null);
+
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    const id = navigator.geolocation.watchPosition(
+      ({ coords }) => setHere({ latitude: coords.latitude, longitude: coords.longitude }),
+      (err) => { if (err.code === err.PERMISSION_DENIED) setHere(null); },
+      { enableHighAccuracy: true, maximumAge: 10_000 },
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  }, []);
+
+  if (!here) return null;
+  return (
+    <Marker longitude={here.longitude} latitude={here.latitude} anchor="center" style={{ zIndex: 0, pointerEvents: 'none' }}>
+      <span role="img" aria-label="Your location" className="relative flex h-5 w-5 items-center justify-center">
+        <span className="absolute h-full w-full animate-ping rounded-full bg-[#2F7BF6]/40 [animation-duration:2.5s]" />
+        <span className="relative h-5 w-5 rounded-full border-[3px] border-white bg-[#2F7BF6] shadow-[0_1px_6px_rgba(45,27,18,0.4)]" />
+      </span>
+    </Marker>
+  );
+}
+
 export default function PlacesMap({ restaurants }: { restaurants: Restaurant[] }) {
   const mapRef = useRef<MapRef>(null);
   const [style, setStyle] = useState<StyleSpecification | string | null>(null);
@@ -60,6 +84,7 @@ export default function PlacesMap({ restaurants }: { restaurants: Restaurant[] }
       onLoad={(e) => e.target.touchZoomRotate.disableRotation()}
       onClick={() => setOpenKey(null)}
     >
+      <CurrentLocation />
       <FitPins places={pins.map((p) => p.place)} />
       {pins.map(({ key, place }) => {
         const { color, icon: Icon } = categoryOf(place.category);
