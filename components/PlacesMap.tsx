@@ -71,6 +71,17 @@ export default function PlacesMap({ restaurants }: { restaurants: Restaurant[] }
     return () => clearTimeout(timer);
   }, [locationError]);
 
+  // The map library opens the credit by default; close it as soon as it appears, then leave it to taps
+  const creditCollapsed = useRef(false);
+  function collapseCredit() {
+    if (creditCollapsed.current) return;
+    const credit = mapRef.current?.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show');
+    if (!credit) return;
+    credit.classList.remove('maplibregl-compact-show');
+    credit.removeAttribute('open');
+    creditCollapsed.current = true;
+  }
+
   async function goToMe() {
     setLocationError('');
     setOpenKey(null);
@@ -110,7 +121,9 @@ export default function PlacesMap({ restaurants }: { restaurants: Restaurant[] }
         dragRotate={false}
         pitchWithRotate={false}
         touchPitch={false}
-        onLoad={(e) => e.target.touchZoomRotate.disableRotation()}
+        onLoad={(e) => { e.target.touchZoomRotate.disableRotation(); collapseCredit(); }}
+        onStyleData={collapseCredit}
+        onSourceData={collapseCredit}
         onClick={() => setOpenKey(null)}
       >
         {here && <LocationDot at={here} />}
