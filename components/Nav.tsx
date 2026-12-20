@@ -51,7 +51,7 @@ export default function Nav() {
       {/* Desktop sidebar */}
       <nav className="fixed inset-y-0 left-0 z-50 hidden w-56 flex-col border-r border-line bg-white px-4 py-8 md:flex">
         <p className="px-3 font-display text-2xl font-bold leading-[1.05] tracking-tight text-brown-dark">
-          Our Food<br />Journal
+          Table<br />for Two
         </p>
         <div className="mt-10 flex flex-col gap-1">
           {links.filter((l) => !l.isAdd).map(({ href, label, icon: Icon }) => {

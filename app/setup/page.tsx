@@ -29,7 +29,7 @@ export default function SetupPage() {
       <div className="w-full max-w-sm">
         <Heart size={36} className="fill-primary text-primary" aria-hidden />
         <h1 className="mt-5 font-display text-5xl font-bold leading-[0.95] tracking-tight text-brown-dark">
-          Our Food<br />Journal
+          Table<br />for Two
         </h1>
         <p className="mt-3 text-brown-mid">Every bite together, in one place.</p>
 

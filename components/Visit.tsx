@@ -41,7 +41,7 @@ export default function Visit({ place, onEdit, onDelete }: Props) {
       place.menuItems.length > 0
         ? `\nWhat we ordered:\n${place.menuItems.map((m) => `• ${m.name}${m.rating !== undefined ? ` — ${m.rating}/10` : ''}`).join('\n')}`
         : '',
-      `\nTry the date journal for yourself: ${window.location.origin}`,
+      `\nTry Table for Two: ${window.location.origin}`,
     ].filter(Boolean);
 
     const text = lines.join('\n');

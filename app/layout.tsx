@@ -6,7 +6,7 @@ const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-disp
 const body = Figtree({ subsets: ['latin'], variable: '--font-body' });
 
 export const metadata: Metadata = {
-  title: 'Our Food Journal',
+  title: 'Table for Two',
   description: 'A shared journal of all the places we love',
   manifest: '/manifest.json',
 };
