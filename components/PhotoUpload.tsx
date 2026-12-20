@@ -1,5 +1,6 @@
 'use client';
 import { useRef } from 'react';
+import { ImagePlus, X } from 'lucide-react';
 
 interface Props {
   previews: string[];      // local object URLs or remote URLs
@@ -18,17 +19,18 @@ export default function PhotoUpload({ previews, onAdd, onRemove, disabled }: Pro
   }
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
       {previews.map((src, i) => (
-        <div key={`${src}-${i}`} className="relative w-24 h-24 rounded-xl overflow-hidden group">
-          <img src={src} alt="" className="w-full h-full object-cover" />
+        <div key={`${src}-${i}`} className="relative aspect-square overflow-hidden rounded-2xl">
+          <img src={src} alt="" className="h-full w-full object-cover" />
           {!disabled && (
             <button
               type="button"
               onClick={() => onRemove(i)}
-              className="absolute inset-0 bg-black/40 text-white text-xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+              aria-label="Remove photo"
+              className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-brown-dark/70 text-white transition hover:bg-brown-dark"
             >
-              ✕
+              <X size={16} />
             </button>
           )}
         </div>
@@ -37,10 +39,10 @@ export default function PhotoUpload({ previews, onAdd, onRemove, disabled }: Pro
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="w-24 h-24 rounded-xl border-2 border-dashed border-rose-200 flex flex-col items-center justify-center gap-1 text-brown-light hover:border-primary hover:text-primary transition-colors bg-rose-50"
+          className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl bg-rose-100/70 text-sm font-medium text-primary transition hover:bg-rose-100"
         >
-          <span className="text-2xl">📷</span>
-          <span className="text-xs font-medium">Add photo</span>
+          <ImagePlus size={24} strokeWidth={1.75} aria-hidden />
+          Add photo
         </button>
       )}
       <input

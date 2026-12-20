@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Heart } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCoupleCode } from '../../hooks/useCoupleCode';
 
@@ -12,8 +13,11 @@ export default function SetupPage() {
   const { saveCoupleCode } = useCoupleCode();
   const router = useRouter();
 
-  const [newCode] = useState(randomCode);
+  const [newCode, setNewCode] = useState('');
   const [joinCode, setJoinCode] = useState('');
+
+  // Picked in the browser so every visitor gets their own code
+  useEffect(() => setNewCode(randomCode()), []);
 
   function enter(code: string) {
     saveCoupleCode(code.trim().toUpperCase());
@@ -21,61 +25,41 @@ export default function SetupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-cream flex items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-5">
-        <div className="text-center mb-2">
-          <div className="text-7xl mb-4">💕</div>
-          <h1 className="text-4xl font-extrabold text-brown-dark">Our Food Journal</h1>
-          <p className="text-brown-mid mt-2 text-sm">A shared journal for every bite together.</p>
+    <div className="flex min-h-dvh items-center justify-center bg-cream p-6">
+      <div className="w-full max-w-sm">
+        <Heart size={36} className="fill-primary text-primary" aria-hidden />
+        <h1 className="mt-5 font-display text-5xl font-bold leading-[0.95] tracking-tight text-brown-dark">
+          Our Food<br />Journal
+        </h1>
+        <p className="mt-3 text-brown-mid">Every bite together, in one place.</p>
+
+        <div className="panel mt-8 p-6">
+          <h2 className="section-title">Start a new journal</h2>
+          <p className="mt-1 text-sm text-brown-mid">Share this code with your partner.</p>
+          <p className="my-5 min-h-[4.25rem] rounded-2xl bg-rose-100/70 py-4 text-center font-display text-3xl font-bold tracking-[0.15em] text-primary">
+            {newCode}
+          </p>
+          <button onClick={() => enter(newCode)} disabled={!newCode} className="btn-primary w-full">Create journal</button>
         </div>
 
-        {/* Create new journal */}
-        <div className="bg-white rounded-2xl shadow-card p-6 space-y-4">
-          <div>
-            <p className="text-xs font-bold text-brown-mid uppercase tracking-wider">Start a new journal</p>
-            <p className="text-xs text-brown-light mt-1">Share this code with your partner so they can join.</p>
-          </div>
-          <div className="bg-cream rounded-xl px-4 py-3 text-center">
-            <span className="text-3xl font-extrabold text-primary tracking-widest">{newCode}</span>
-          </div>
-          <button
-            onClick={() => enter(newCode)}
-            className="w-full bg-primary text-white font-bold py-3.5 rounded-xl hover:bg-primary-dark transition-colors"
-          >
-            Create with this code →
-          </button>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex-1 h-px bg-rose-100" />
-          <span className="text-xs text-brown-light font-medium">or</span>
-          <div className="flex-1 h-px bg-rose-100" />
-        </div>
-
-        {/* Join existing journal */}
-        <div className="bg-white rounded-2xl shadow-card p-6 space-y-4">
-          <div>
-            <p className="text-xs font-bold text-brown-mid uppercase tracking-wider">Join a partner's journal</p>
-            <p className="text-xs text-brown-light mt-1">Enter the code your partner already created.</p>
-          </div>
+        <form
+          className="panel mt-4 p-6"
+          onSubmit={(e) => { e.preventDefault(); if (joinCode.trim().length >= 4) enter(joinCode); }}
+        >
+          <h2 className="section-title">Join your partner</h2>
           <input
             type="text"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-            placeholder="Enter couple code…"
+            placeholder="Couple code"
+            aria-label="Couple code"
             maxLength={20}
             autoCapitalize="characters"
             autoCorrect="off"
-            className="w-full text-xl font-bold text-center text-brown-dark border-2 border-rose-100 rounded-xl bg-transparent py-3 outline-none placeholder:text-brown-light tracking-widest focus:border-primary transition-colors"
+            className="field my-4 text-center text-lg font-semibold tracking-widest"
           />
-          <button
-            onClick={() => enter(joinCode)}
-            disabled={joinCode.trim().length < 4}
-            className="w-full bg-white border-2 border-primary text-primary font-bold py-3.5 rounded-xl hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Join journal →
-          </button>
-        </div>
+          <button type="submit" disabled={joinCode.trim().length < 4} className="btn-quiet w-full">Join journal</button>
+        </form>
       </div>
     </div>
   );

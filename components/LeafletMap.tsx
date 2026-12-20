@@ -3,7 +3,11 @@ import { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import Link from 'next/link';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ChevronRight } from 'lucide-react';
 import { Place } from '../types';
+import { categoryOf } from '../lib/categories';
+import StarRating from './StarRating';
 
 // Fix Leaflet's default icon paths being broken by webpack
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -13,29 +17,20 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 });
 
-const CAT_COLORS: Record<string, string> = {
-  restaurant: '#C4614A', coffee: '#8B5E3C', bakery: '#D4A853',
-  bar: '#5E6FA8', dessert: '#C4618A', brunch: '#6A9E6A', other: '#8B7E72',
-};
-const CAT_ICONS: Record<string, string> = {
-  restaurant: '🍽️', coffee: '☕', bakery: '🥐',
-  bar: '🍸', dessert: '🍰', brunch: '🥞', other: '📍',
-};
-
 function makeIcon(category: string) {
-  const color = CAT_COLORS[category] || '#C4614A';
-  const emoji = CAT_ICONS[category] || '📍';
+  const { color, icon: Icon } = categoryOf(category);
+  const svg = renderToStaticMarkup(<Icon size={18} color="#fff" strokeWidth={2} />);
   return L.divIcon({
     className: '',
     html: `<div style="
-      width:36px;height:36px;border-radius:50%;
+      width:40px;height:40px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);
       background:${color};border:2.5px solid #fff;
       display:flex;align-items:center;justify-content:center;
-      font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,0.25);
-    ">${emoji}</div>`,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
-    popupAnchor: [0, -20],
+      box-shadow:-3px 4px 10px rgba(45,27,18,0.28);
+    "><div style="transform:rotate(45deg)">${svg}</div></div>`,
+    iconSize: [40, 40],
+    iconAnchor: [20, 46],
+    popupAnchor: [0, -44],
   });
 }
 
@@ -44,7 +39,7 @@ function FitBounds({ places }: { places: Place[] }) {
   useEffect(() => {
     if (!places.length) return;
     const bounds = L.latLngBounds(places.map((p) => [p.latitude, p.longitude]));
-    map.fitBounds(bounds, { padding: [48, 48] });
+    map.fitBounds(bounds, { paddingTopLeft: [48, 170], paddingBottomRight: [48, 120], maxZoom: 15 });
   }, [places, map]);
   return null;
 }
@@ -74,17 +69,15 @@ export default function LeafletMap({ places, className = '' }: Props) {
             position={[place.latitude, place.longitude]}
             icon={makeIcon(place.category)}
           >
-            <Popup closeButton={false}>
-              <div className="text-center min-w-[140px]">
-                <p className="font-bold text-brown-dark text-sm">{place.name}</p>
-                <p className="text-xs text-brown-light mt-0.5 line-clamp-1">{place.address}</p>
-                <Link
-                  href={`/place/${place.id}`}
-                  className="mt-2 inline-block text-xs font-bold text-primary hover:underline"
-                >
-                  View details →
-                </Link>
-              </div>
+            <Popup closeButton={false} autoPanPaddingTopLeft={[20, 150]} autoPanPaddingBottomRight={[20, 110]}>
+              <Link href={`/place/${place.id}`} className="flex w-56 items-center gap-2 p-4 !text-brown-dark">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-base font-semibold">{place.name}</span>
+                  <span className="mb-1.5 block truncate text-xs text-brown-light">{place.address}</span>
+                  <StarRating value={place.rating} readonly size="sm" />
+                </span>
+                <ChevronRight size={18} className="flex-shrink-0 text-primary" aria-hidden />
+              </Link>
             </Popup>
           </Marker>
         ) : null,

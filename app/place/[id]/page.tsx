@@ -2,28 +2,25 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, MapPin, PartyPopper, Pencil, Share, Star, Trash2, X } from 'lucide-react';
 import { useCoupleCode } from '../../../hooks/useCoupleCode';
 import { usePlaces } from '../../../hooks/usePlaces';
 import { updatePlace, deletePlace, uploadPhoto } from '../../../lib/places';
 import StarRating from '../../../components/StarRating';
 import PhotoUpload from '../../../components/PhotoUpload';
-import { Category, MenuItem } from '../../../types';
+import MenuItems from '../../../components/MenuItems';
+import { IconButton, Loading, Toggle } from '../../../components/ui';
+import { PRICE, categoryOf } from '../../../lib/categories';
+import { fmtDate, today } from '../../../lib/dates';
+import { MenuItem } from '../../../types';
 
-const ALL_CATEGORIES: Category[] = ['restaurant', 'coffee', 'bakery', 'bar', 'dessert', 'brunch', 'other'];
-
-const CAT_COLORS: Record<string, string> = {
-  restaurant: '#C4614A', coffee: '#8B5E3C', bakery: '#D4A853',
-  bar: '#5E6FA8', dessert: '#C4618A', brunch: '#6A9E6A', other: '#8B7E72',
-};
-const CAT_ICONS: Record<string, string> = {
+// Emoji are only used in the shared text message
+const SHARE_ICONS: Record<string, string> = {
   restaurant: '🍽️', coffee: '☕', bakery: '🥐',
   bar: '🍸', dessert: '🍰', brunch: '🥞', other: '📍',
 };
-const PRICE = ['', '$', '$$', '$$$', '$$$$'];
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-}
+const LONG_DATE = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' } as const;
 
 export default function PlaceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -38,9 +35,6 @@ export default function PlaceDetailPage() {
   const [rating, setRating] = useState(0);
   const [notes, setNotes] = useState('');
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [newMenuItem, setNewMenuItem] = useState('');
-  const [newMenuItemRating, setNewMenuItemRating] = useState<string>('');
-  const [newMenuItemCategory, setNewMenuItemCategory] = useState<Category>('' as Category);
   const [remoteUrls, setRemoteUrls] = useState<string[]>([]);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [newPreviews, setNewPreviews] = useState<string[]>([]);
@@ -56,19 +50,15 @@ export default function PlaceDetailPage() {
       setRemoteUrls(place.photoUrls);
       setEditIsWishlist(place.isWishlist);
       setEditVisitDate(place.visitDate);
-      setNewMenuItemCategory(place.category);
     }
   }, [place]);
 
   if (!place) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-cream">
-        <div className="text-4xl animate-pulse">⏳</div>
-      </div>
-    );
+    return <Loading full />;
   }
 
-  const color = CAT_COLORS[place.category];
+  const { label, color, icon: CategoryIcon } = categoryOf(place.category);
+  const photoCount = place.photoUrls.length;
   const allPreviews = [...remoteUrls, ...newPreviews];
 
   async function handleSave() {
@@ -113,24 +103,10 @@ export default function PlaceDetailPage() {
     }
   }
 
-  function addMenuItem() {
-    const t = newMenuItem.trim();
-    if (!t) return;
-    const ratingVal = parseFloat(newMenuItemRating);
-    const hasRating = !isNaN(ratingVal) && ratingVal >= 0 && ratingVal <= 10;
-    setMenuItems((p) => [
-      ...p,
-      { id: Date.now().toString(), name: t, ...(hasRating && { rating: ratingVal }), category: newMenuItemCategory || place?.category },
-    ]);
-    setNewMenuItem('');
-    setNewMenuItemRating('');
-    setNewMenuItemCategory(place?.category ?? '' as Category);
-  }
-
   async function handleShare() {
     if (!place) return;
-    const catIcon = CAT_ICONS[place.category];
-    const priceStr = ['', '$', '$$', '$$$', '$$$$'][place.priceRange];
+    const catIcon = SHARE_ICONS[place.category];
+    const priceStr = PRICE[place.priceRange];
     const stars = place.rating > 0 ? '⭐'.repeat(place.rating) : null;
 
     const lines: string[] = [
@@ -138,7 +114,7 @@ export default function PlaceDetailPage() {
       `${place.category.charAt(0).toUpperCase() + place.category.slice(1)} · ${priceStr}`,
       `📍 ${place.address}`,
       !place.isWishlist && stars ? `${stars} (${place.rating}/5)` : '',
-      !place.isWishlist ? `📅 ${fmtDate(place.visitDate)}` : '✨ On our wishlist',
+      !place.isWishlist ? `📅 ${fmtDate(place.visitDate, LONG_DATE)}` : '✨ On our wishlist',
       place.menuItems.length > 0
         ? `\nWhat we ordered:\n${place.menuItems.map((m) => `• ${m.name}${m.rating !== undefined ? ` — ${m.rating}/10` : ''}`).join('\n')}`
         : '',
@@ -170,255 +146,195 @@ export default function PlaceDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-dvh bg-cream">
       {/* Lightbox */}
       {lightboxIndex !== null && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-brown-dark/95"
           onClick={() => setLightboxIndex(null)}
         >
-          <button
-            className="absolute top-4 right-4 text-white text-3xl leading-none"
-            onClick={() => setLightboxIndex(null)}
-          >
-            ✕
-          </button>
-          {place.photoUrls.length > 1 && (
-            <button
-              className="absolute left-4 text-white text-3xl px-2"
-              onClick={(e) => { e.stopPropagation(); setLightboxIndex((lightboxIndex - 1 + place.photoUrls.length) % place.photoUrls.length); }}
-            >
-              ‹
-            </button>
-          )}
           <img
             src={place.photoUrls[lightboxIndex]}
             alt=""
-            className="max-h-[90vh] max-w-[90vw] object-contain rounded-lg"
+            className="max-h-[85dvh] max-w-[94vw] rounded-2xl object-contain"
             onClick={(e) => e.stopPropagation()}
           />
-          {place.photoUrls.length > 1 && (
-            <button
-              className="absolute right-4 text-white text-3xl px-2"
-              onClick={(e) => { e.stopPropagation(); setLightboxIndex((lightboxIndex + 1) % place.photoUrls.length); }}
-            >
-              ›
-            </button>
+          <IconButton label="Close" onClick={() => setLightboxIndex(null)} className="absolute right-4 top-4 bg-white/15 text-white hover:bg-white/25">
+            <X size={20} />
+          </IconButton>
+          {photoCount > 1 && (
+            <>
+              <IconButton
+                label="Previous photo"
+                onClick={(e) => { e.stopPropagation(); setLightboxIndex((lightboxIndex - 1 + photoCount) % photoCount); }}
+                className="absolute left-4 bg-brown-dark/60 text-white hover:bg-brown-dark"
+              >
+                <ChevronLeft size={22} />
+              </IconButton>
+              <IconButton
+                label="Next photo"
+                onClick={(e) => { e.stopPropagation(); setLightboxIndex((lightboxIndex + 1) % photoCount); }}
+                className="absolute right-4 bg-brown-dark/60 text-white hover:bg-brown-dark"
+              >
+                <ChevronRight size={22} />
+              </IconButton>
+            </>
           )}
         </div>
       )}
 
-      <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
-        {/* Back + actions */}
-        <div className="flex items-center justify-between">
-          <Link href="/journal" className="text-sm font-semibold text-brown-mid hover:text-primary flex items-center gap-1">
-            ← Back
-          </Link>
-          <div className="flex items-center gap-3">
-            {editing ? (
-              <>
-                <button onClick={() => setEditing(false)} className="text-sm text-brown-mid font-semibold">Cancel</button>
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="text-sm font-bold text-white bg-primary px-4 py-1.5 rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-60"
-                >
-                  {saving ? '…' : 'Save'}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
+      {/* Top bar */}
+      <div className="sticky top-0 z-20 bg-cream/90 backdrop-blur-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="mx-auto flex h-16 max-w-2xl items-center justify-between px-5">
+          {editing ? (
+            <>
+              <button onClick={() => setEditing(false)} className="py-2 font-semibold text-brown-mid">Cancel</button>
+              <button onClick={handleSave} disabled={saving} className="btn-primary !rounded-full !py-2.5">
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href={place.isWishlist ? '/wishlist' : '/journal'}
+                aria-label="Back"
+                className="-ml-3 flex h-11 w-11 items-center justify-center rounded-full text-brown-dark hover:bg-rose-100"
+              >
+                <ArrowLeft size={22} />
+              </Link>
+              <div className="-mr-3 flex text-brown-dark">
+                <IconButton
+                  label={place.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
                   onClick={() => coupleCode && updatePlace(coupleCode, place.id, { isFavorite: !place.isFavorite })}
-                  className="text-2xl leading-none transition-transform active:scale-125"
-                  aria-label={place.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                  className="hover:bg-rose-100"
                 >
-                  {place.isFavorite ? '★' : '☆'}
-                </button>
-                <button onClick={handleShare} className="text-sm font-bold text-brown-mid hover:text-primary">Share</button>
-                <button onClick={() => setEditing(true)} className="text-sm font-bold text-primary hover:underline">Edit</button>
-                <button onClick={confirmDelete} className="text-sm font-semibold text-red-400 hover:underline">Delete</button>
-              </>
-            )}
-          </div>
+                  <Star size={20} className={place.isFavorite ? 'fill-primary text-primary' : ''} />
+                </IconButton>
+                <IconButton label="Share" onClick={handleShare} className="hover:bg-rose-100"><Share size={20} /></IconButton>
+                <IconButton label="Edit" onClick={() => setEditing(true)} className="hover:bg-rose-100"><Pencil size={19} /></IconButton>
+                <IconButton label="Delete" onClick={confirmDelete} className="hover:bg-rose-100"><Trash2 size={19} /></IconButton>
+              </div>
+            </>
+          )}
         </div>
+      </div>
 
+      <div className="mx-auto max-w-2xl space-y-10 px-5 pb-16 pt-4">
         {/* Title block */}
-        <div>
-          <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ color, backgroundColor: color + '20' }}>
-              {CAT_ICONS[place.category]} {place.category.charAt(0).toUpperCase() + place.category.slice(1)}
+        <header>
+          <div className="flex items-center gap-3 text-sm font-medium text-brown-mid">
+            <span className="inline-flex items-center gap-1.5">
+              <CategoryIcon size={17} color={color} aria-hidden /> {label}
             </span>
-            <span className="text-sm font-bold text-amber-500">{PRICE[place.priceRange]}</span>
-            {place.isWishlist && (
-              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-600">✨ Wishlist</span>
-            )}
+            <span>{PRICE[place.priceRange]}</span>
+            {place.isWishlist && <span className="rounded-full bg-rose-100 px-3 py-1 text-primary-dark">Wishlist</span>}
           </div>
-          <h1 className="text-3xl font-extrabold text-brown-dark">{place.name}</h1>
-          <p className="text-sm text-brown-light mt-1">{place.address}</p>
-          {!place.isWishlist && <p className="text-sm text-brown-mid mt-1">📅 {fmtDate(place.visitDate)}</p>}
-          {place.occasion && <p className="text-sm text-amber-600 font-medium mt-1">🎉 {place.occasion}</p>}
-        </div>
+          <h1 className="mt-2 break-words font-display text-[2.75rem] font-bold leading-none tracking-tight text-brown-dark">{place.name}</h1>
+          {!editing && !place.isWishlist && (
+            <div className="mt-4"><StarRating value={place.rating} readonly /></div>
+          )}
+          <ul className="mt-5 space-y-2 text-[15px] text-brown-mid">
+            <Fact icon={MapPin}>{place.address}</Fact>
+            {!place.isWishlist && <Fact icon={Calendar}>{fmtDate(place.visitDate, LONG_DATE)}</Fact>}
+            {place.occasion && <Fact icon={PartyPopper}>{place.occasion}</Fact>}
+          </ul>
+        </header>
 
         {/* Wishlist → journal conversion (edit mode only) */}
         {editing && place.isWishlist && (
-          <div className={`rounded-2xl p-4 flex items-center justify-between ${editIsWishlist ? 'bg-purple-50' : 'bg-green-50'}`}>
-            <div>
-              <p className={`font-semibold text-sm ${editIsWishlist ? 'text-purple-700' : 'text-green-700'}`}>
-                {editIsWishlist ? '✨ On your wishlist' : '✅ Mark as visited'}
-              </p>
-              <p className={`text-xs mt-0.5 ${editIsWishlist ? 'text-purple-500' : 'text-green-600'}`}>
-                {editIsWishlist ? 'Toggle to move this to your journal' : 'This will be saved as a journal entry'}
-              </p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={!editIsWishlist}
-                onChange={(e) => {
-                  setEditIsWishlist(!e.target.checked);
-                  if (e.target.checked && !editVisitDate) {
-                    setEditVisitDate(new Date().toISOString().split('T')[0]);
-                  }
-                }}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500" />
-            </label>
-          </div>
+          <Toggle
+            label="We’ve been here"
+            checked={!editIsWishlist}
+            onChange={(visited) => {
+              setEditIsWishlist(!visited);
+              if (visited && !editVisitDate) setEditVisitDate(today());
+            }}
+          />
         )}
 
-        {/* Rating */}
-        {(!place.isWishlist || (editing && !editIsWishlist)) && (
-          <Section title={editing && !editIsWishlist && place.isWishlist ? 'Visit Date & Rating' : 'Rating'}>
-            {editing && !editIsWishlist && place.isWishlist && (
-              <input
-                type="date"
-                value={editVisitDate}
-                onChange={(e) => setEditVisitDate(e.target.value)}
-                max={new Date().toISOString().split('T')[0]}
-                className="w-full bg-white border border-rose-100 rounded-xl px-4 py-2.5 text-brown-dark text-sm outline-none focus:border-primary transition-colors mb-2"
-              />
+        {editing && !editIsWishlist && (
+          <>
+            {place.isWishlist && (
+              <Section title="Visit Date">
+                <input
+                  type="date"
+                  value={editVisitDate}
+                  onChange={(e) => setEditVisitDate(e.target.value)}
+                  max={today()}
+                  aria-label="Visit date"
+                  className="field"
+                />
+              </Section>
             )}
-            <StarRating value={rating} onChange={editing ? setRating : undefined} size="lg" readonly={!editing} />
+            <Section title="Rating">
+              <StarRating value={rating} onChange={setRating} size="lg" />
+            </Section>
+          </>
+        )}
+
+        {(editing || menuItems.length > 0) && (
+          <Section title="What We Ordered">
+            <MenuItems items={menuItems} placeCategory={place.category} onChange={editing ? setMenuItems : undefined} />
           </Section>
         )}
 
-        {/* Photos */}
-        <Section title="Photos">
-          {editing ? (
-            <PhotoUpload previews={allPreviews} onAdd={handleAddPhotos} onRemove={handleRemovePhoto} />
-          ) : place.photoUrls.length > 0 ? (
-            <div className="flex gap-3 overflow-x-auto pb-1">
-              {place.photoUrls.map((url, i) => (
-                <img
-                  key={url}
-                  src={url}
-                  alt=""
-                  onClick={() => setLightboxIndex(i)}
-                  className="w-32 h-32 rounded-xl object-cover flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="text-brown-light text-sm italic">No photos yet</p>
-          )}
-        </Section>
+        {(editing || notes) && (
+          <Section title="Notes">
+            {editing ? (
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="How was it?"
+                aria-label="Notes"
+                rows={4}
+                className="field resize-none"
+              />
+            ) : (
+              <p className="whitespace-pre-wrap text-[17px] leading-relaxed text-brown-dark">{notes}</p>
+            )}
+          </Section>
+        )}
 
-        {/* Menu items */}
-        <Section title="What We Ordered">
-          {menuItems.length === 0 && !editing && (
-            <p className="text-brown-light text-sm italic">Nothing logged yet</p>
-          )}
-          {menuItems.map((m) => (
-            <div key={m.id} className="flex items-center gap-2 py-2 border-b border-rose-50 last:border-0">
-              {m.category && m.category !== place.category && (
-                <span className="text-sm flex-shrink-0">{CAT_ICONS[m.category]}</span>
-              )}
-              <span className="text-sm text-brown-dark flex-1">{m.name}</span>
-              {m.rating !== undefined && (
-                <span className="text-xs font-bold text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full flex-shrink-0">
-                  {m.rating}/10
-                </span>
-              )}
-              {editing && (
-                <button onClick={() => setMenuItems((p) => p.filter((x) => x.id !== m.id))} className="text-brown-light hover:text-red-400 text-sm flex-shrink-0">✕</button>
-              )}
-            </div>
-          ))}
-          {editing && (
-            <div className="flex gap-2 mt-2 flex-wrap">
-              <input
-                type="text"
-                value={newMenuItem}
-                onChange={(e) => setNewMenuItem(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addMenuItem())}
-                placeholder="Dish name…"
-                className="flex-1 min-w-0 bg-white border border-rose-100 rounded-xl px-4 py-2 text-sm text-brown-dark outline-none focus:border-primary"
-              />
-              <input
-                type="number"
-                value={newMenuItemRating}
-                onChange={(e) => setNewMenuItemRating(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addMenuItem())}
-                placeholder="Score"
-                min="0"
-                max="10"
-                step="0.001"
-                className="w-16 bg-white border border-rose-100 rounded-xl px-3 py-2 text-sm text-brown-dark outline-none focus:border-primary"
-              />
-              <button onClick={addMenuItem} className="px-4 py-2 bg-primary text-white rounded-xl font-bold text-sm">Add</button>
-            </div>
-          )}
-          {editing && (
-            <div className="flex gap-1.5 flex-wrap mt-2">
-              {ALL_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setNewMenuItemCategory(cat)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-all ${
-                    newMenuItemCategory === cat
-                      ? 'bg-primary border-primary text-white'
-                      : 'bg-white border-rose-100 text-brown-mid hover:border-rose-300'
-                  }`}
-                >
-                  {CAT_ICONS[cat]} {cat.charAt(0).toUpperCase() + cat.slice(1)}
+        {editing ? (
+          <Section title="Photos">
+            <PhotoUpload previews={allPreviews} onAdd={handleAddPhotos} onRemove={handleRemovePhoto} />
+          </Section>
+        ) : photoCount > 0 && (
+          <Section title="Photos">
+            <div className="grid grid-cols-3 gap-2">
+              {place.photoUrls.map((url, i) => (
+                <button key={url} onClick={() => setLightboxIndex(i)} aria-label={`Open photo ${i + 1}`} className="aspect-square overflow-hidden rounded-2xl">
+                  <img src={url} alt="" className="h-full w-full object-cover transition duration-300 hover:scale-105" />
                 </button>
               ))}
             </div>
-          )}
-          {editing && <p className="text-xs text-brown-light mt-1">Score out of 10 (optional) · Tag its category for the leaderboard</p>}
-        </Section>
+          </Section>
+        )}
 
-        {/* Notes */}
-        <Section title="Notes">
-          {editing ? (
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="How was it?"
-              rows={4}
-              className="w-full bg-white border border-rose-100 rounded-xl px-4 py-2.5 text-sm text-brown-dark outline-none focus:border-primary resize-none"
-            />
-          ) : notes ? (
-            <div className="bg-white rounded-xl border border-rose-100 p-4">
-              <p className="text-sm text-brown-dark leading-relaxed whitespace-pre-wrap">{notes}</p>
-            </div>
-          ) : (
-            <p className="text-brown-light text-sm italic">No notes added</p>
-          )}
-        </Section>
+        {!editing && menuItems.length === 0 && !notes && photoCount === 0 && (
+          <button onClick={() => setEditing(true)} className="btn-quiet w-full">
+            <Pencil size={17} aria-hidden /> Add dishes, notes or photos
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
+function Fact({ icon: Icon, children }: { icon: typeof MapPin; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-2.5">
+      <Icon size={18} strokeWidth={1.75} className="mt-0.5 flex-shrink-0 text-primary" aria-hidden />
+      <span className="min-w-0">{children}</span>
+    </li>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-2">
-      <h2 className="text-xs font-bold text-brown-mid uppercase tracking-wider">{title}</h2>
+    <section>
+      <h2 className="section-title mb-3">{title}</h2>
       {children}
-    </div>
+    </section>
   );
 }

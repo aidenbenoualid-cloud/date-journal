@@ -1,20 +1,26 @@
-import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Bricolage_Grotesque, Figtree } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'] });
+const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display' });
+const body = Figtree({ subsets: ['latin'], variable: '--font-body' });
 
 export const metadata: Metadata = {
   title: 'Our Food Journal',
   description: 'A shared journal of all the places we love',
   manifest: '/manifest.json',
-  themeColor: '#C4614A',
-  viewport: 'width=device-width, initial-scale=1, maximum-scale=1',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#FDF7F2',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${display.variable} ${body.variable}`}>
       <head>
         <link
           rel="stylesheet"
@@ -23,9 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           crossOrigin=""
         />
       </head>
-      <body className={`${inter.className} bg-cream text-brown-dark antialiased`}>
-        {children}
-      </body>
+      <body className="bg-cream font-sans text-brown-dark antialiased">{children}</body>
     </html>
   );
 }

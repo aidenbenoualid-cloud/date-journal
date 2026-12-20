@@ -1,77 +1,76 @@
 'use client';
 import Link from 'next/link';
+import { Star } from 'lucide-react';
 import { Place } from '../types';
 import StarRating from './StarRating';
+import { CategoryTile, IconButton } from './ui';
 import { useCoupleCode } from '../hooks/useCoupleCode';
 import { updatePlace } from '../lib/places';
-
-const CAT_COLORS: Record<string, string> = {
-  restaurant: '#C4614A', coffee: '#8B5E3C', bakery: '#D4A853',
-  bar: '#5E6FA8', dessert: '#C4618A', brunch: '#6A9E6A', other: '#8B7E72',
-};
-const CAT_ICONS: Record<string, string> = {
-  restaurant: '🍽️', coffee: '☕', bakery: '🥐',
-  bar: '🍸', dessert: '🍰', brunch: '🥞', other: '📍',
-};
-const PRICE = ['', '$', '$$', '$$$', '$$$$'];
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
+import { PRICE, categoryOf } from '../lib/categories';
+import { fmtDate } from '../lib/dates';
 
 export default function PlaceCard({ place }: { place: Place }) {
   const { coupleCode } = useCoupleCode();
-  const color = CAT_COLORS[place.category];
+  const { label, color, icon: Icon } = categoryOf(place.category);
+  const [firstDish, ...otherDishes] = place.menuItems;
 
-  function toggleFavorite(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
+  function toggleFavorite() {
     if (!coupleCode) return;
     updatePlace(coupleCode, place.id, { isFavorite: !place.isFavorite });
   }
 
   return (
-    <Link href={`/place/${place.id}`} className="block">
-      <div className="relative bg-white rounded-2xl shadow-card overflow-hidden hover:shadow-md transition-shadow group">
-        <button
-          onClick={toggleFavorite}
-          className="absolute top-3 right-3 z-10 text-xl leading-none transition-transform active:scale-125"
-          aria-label={place.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          {place.isFavorite ? '★' : '☆'}
-        </button>
-        <div className="p-4 pr-10">
-          <div className="flex items-center justify-between mb-1">
-            <span
-              className="text-xs font-bold px-2 py-0.5 rounded-full"
-              style={{ color, backgroundColor: color + '20' }}
-            >
-              {CAT_ICONS[place.category]} {place.category.charAt(0).toUpperCase() + place.category.slice(1)}
-            </span>
-            <span className="text-sm font-bold text-amber-500">{PRICE[place.priceRange]}</span>
-          </div>
-          <h3 className="text-lg font-extrabold text-brown-dark truncate">{place.name}</h3>
-          <p className="text-xs text-brown-light truncate mt-0.5">{place.address}</p>
-          {!place.isWishlist && (
-            <div className="flex items-center justify-between mt-2">
-              <StarRating value={place.rating} readonly size="sm" />
-              <span className="text-xs text-brown-light">{fmtDate(place.visitDate)}</span>
-            </div>
-          )}
-          {place.occasion && (
-            <p className="text-xs text-amber-600 font-medium mt-1">🎉 {place.occasion}</p>
-          )}
-          {place.menuItems.length > 0 && (
-            <p className="text-xs text-brown-mid italic mt-1 truncate">
-              {place.menuItems[0].name}
-              {place.menuItems[0].rating !== undefined && (
-                <span className="not-italic font-bold text-amber-500 ml-1">{place.menuItems[0].rating}/10</span>
-              )}
-              {place.menuItems.length > 1 ? ` +${place.menuItems.length - 1} more` : ''}
-            </p>
-          )}
+    <article className="relative flex items-start gap-4 px-4 py-4 transition-colors hover:bg-rose-50/60">
+      {place.isWishlist ? (
+        <CategoryTile category={place.category} />
+      ) : (
+        <div className="w-12 flex-shrink-0 rounded-2xl bg-rose-100/70 py-1.5 text-center">
+          <p className="font-display text-xl font-bold leading-tight text-primary">
+            {fmtDate(place.visitDate, { day: 'numeric' })}
+          </p>
+          <p className="text-[11px] font-medium leading-tight text-brown-mid">
+            {fmtDate(place.visitDate, { weekday: 'short' })}
+          </p>
         </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate pr-9 font-display text-lg font-semibold leading-snug tracking-tight text-brown-dark">
+          <Link href={`/place/${place.id}`} className="after:absolute after:inset-0">{place.name}</Link>
+        </h3>
+        <p className="truncate pr-9 text-sm text-brown-light">{place.address}</p>
+
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-brown-mid">
+          {!place.isWishlist && <StarRating value={place.rating} readonly size="sm" />}
+          <span className="inline-flex items-center gap-1">
+            {!place.isWishlist && <Icon size={14} color={color} aria-hidden />}
+            {label}
+          </span>
+          <span>{PRICE[place.priceRange]}</span>
+          {place.occasion && <span className="font-medium text-amber-600">{place.occasion}</span>}
+        </div>
+
+        {firstDish && (
+          <p className="mt-1.5 truncate text-[13px] text-brown-mid">
+            {firstDish.name}
+            {firstDish.rating !== undefined && <span className="font-semibold text-brown-dark"> {firstDish.rating}</span>}
+            {otherDishes.length > 0 && <span className="text-brown-light"> +{otherDishes.length} more</span>}
+          </p>
+        )}
       </div>
-    </Link>
+
+      <IconButton
+        label={place.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        onClick={toggleFavorite}
+        className="absolute right-2 top-2 z-10"
+      >
+        <Star
+          size={20}
+          strokeWidth={1.75}
+          className={place.isFavorite ? 'fill-primary text-primary' : 'text-rose-300'}
+          aria-hidden
+        />
+      </IconButton>
+    </article>
   );
 }

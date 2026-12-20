@@ -1,4 +1,6 @@
 'use client';
+import { Star } from 'lucide-react';
+
 interface Props {
   value: number;
   onChange?: (v: number) => void;
@@ -6,22 +8,38 @@ interface Props {
   readonly?: boolean;
 }
 
-const sizes = { sm: 'text-lg', md: 'text-2xl', lg: 'text-4xl' };
+const sizes = { sm: 14, md: 20, lg: 34 };
 
 export default function StarRating({ value, onChange, size = 'md', readonly = false }: Props) {
+  const star = (n: number) => (
+    <Star
+      key={n}
+      size={sizes[size]}
+      strokeWidth={1.5}
+      className={value >= n ? 'fill-amber-400 text-amber-400' : 'fill-rose-100 text-rose-100'}
+      aria-hidden
+    />
+  );
+
+  if (readonly) {
+    return (
+      <span className="inline-flex gap-0.5" role="img" aria-label={`${value} out of 5 stars`}>
+        {[1, 2, 3, 4, 5].map(star)}
+      </span>
+    );
+  }
+
   return (
-    <div className="flex gap-0.5">
-      {[1, 2, 3, 4, 5].map((star) => (
+    <div className="-ml-1.5 flex">
+      {[1, 2, 3, 4, 5].map((n) => (
         <button
-          key={star}
+          key={n}
           type="button"
-          disabled={readonly}
-          onClick={() => onChange?.(star)}
-          className={`${sizes[size]} leading-none transition-opacity ${
-            readonly ? 'cursor-default' : 'cursor-pointer hover:scale-110 active:scale-95 transition-transform'
-          } ${value >= star ? 'opacity-100' : 'opacity-20'}`}
+          onClick={() => onChange?.(n)}
+          aria-label={`${n} star${n > 1 ? 's' : ''}`}
+          className="p-1.5 transition active:scale-90"
         >
-          ★
+          {star(n)}
         </button>
       ))}
     </div>

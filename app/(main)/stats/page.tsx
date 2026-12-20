@@ -1,23 +1,17 @@
 'use client';
 import { useState } from 'react';
+import { Camera, Clock, Flag, Repeat, Star, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCoupleCode } from '../../../hooks/useCoupleCode';
 import { usePlaces } from '../../../hooks/usePlaces';
 import StarRating from '../../../components/StarRating';
-
-const CAT_COLORS: Record<string, string> = {
-  restaurant: '#C4614A', coffee: '#8B5E3C', bakery: '#D4A853',
-  bar: '#5E6FA8', dessert: '#C4618A', brunch: '#6A9E6A', other: '#8B7E72',
-};
-const CAT_ICONS: Record<string, string> = {
-  restaurant: '🍽️', coffee: '☕', bakery: '🥐',
-  bar: '🍸', dessert: '🍰', brunch: '🥞', other: '📍',
-};
+import { CategoryChip, CategoryTile, Chip, ChipRow, Loading } from '../../../components/ui';
+import { categoryOf } from '../../../lib/categories';
 
 export default function StatsPage() {
   const { coupleCode, clearCoupleCode } = useCoupleCode();
-  const { visited, wishlist } = usePlaces(coupleCode);
+  const { visited, wishlist, loading } = usePlaces(coupleCode);
   const router = useRouter();
   const [leaderboardCat, setLeaderboardCat] = useState('all');
 
@@ -77,177 +71,141 @@ export default function StatsPage() {
     }
   }
 
+  const milestones = [
+    { icon: Flag, label: 'First place', value: first?.name, id: first?.id },
+    { icon: Clock, label: 'Most recent', value: latest?.name, id: latest?.id },
+    { icon: Repeat, label: 'Most visited', value: mostVisited && `${mostVisited.name}${mostVisited.count > 1 ? ` (${mostVisited.count}x)` : ''}`, id: mostVisited?.id },
+    { icon: Trophy, label: 'Top category', value: sortedCats[0] && `${categoryOf(sortedCats[0][0]).label} (${sortedCats[0][1]})` },
+    { icon: Camera, label: 'Total photos', value: totalPhotos.toString() },
+  ];
+
+  if (loading) return <Loading full />;
+
   return (
-    <div className="min-h-screen bg-cream">
-      <div className="max-w-2xl mx-auto px-4 pt-12 pb-12 space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-3xl font-extrabold text-brown-dark">💌 Our Story</h1>
-          <p className="text-xs text-brown-light mt-1">Code: {coupleCode}</p>
-        </div>
-
-        {/* Big stats */}
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { emoji: '📍', value: visited.length, label: 'Places Visited', color: '#C4614A' },
-            { emoji: '🌟', value: wishlist.length, label: 'On Wishlist', color: '#9C6FBE' },
-            { emoji: '⭐', value: avgRating, label: 'Avg Rating', color: '#D4A853' },
-          ].map((s) => (
-            <div
-              key={s.label}
-              className="bg-white rounded-2xl shadow-card p-4 text-center border"
-              style={{ borderColor: s.color + '33' }}
-            >
-              <div className="text-2xl">{s.emoji}</div>
-              <div className="text-2xl font-extrabold mt-1" style={{ color: s.color }}>{s.value}</div>
-              <div className="text-xs text-brown-mid mt-0.5 leading-tight">{s.label}</div>
+    <div className="page space-y-10">
+      <div>
+        <h1 className="page-title">Our Story</h1>
+        <div className="mt-6 rounded-3xl bg-primary p-6 text-white shadow-float">
+          <p className="font-display text-7xl font-bold leading-none tracking-tighter">{visited.length}</p>
+          <p className="mt-1 text-lg font-medium">{visited.length === 1 ? 'place' : 'places'} together</p>
+          <div className="mt-6 flex gap-10 border-t border-white/25 pt-4">
+            <div>
+              <p className="font-display text-2xl font-semibold">{avgRating}</p>
+              <p className="text-sm">Average rating</p>
             </div>
-          ))}
+            <div>
+              <p className="font-display text-2xl font-semibold">{wishlist.length}</p>
+              <p className="text-sm">On the wishlist</p>
+            </div>
+          </div>
         </div>
+      </div>
 
-        {/* Category breakdown */}
-        <div className="bg-white rounded-2xl shadow-card p-5">
-          <h2 className="text-xs font-bold text-brown-mid uppercase tracking-wider mb-4">By Category</h2>
-          {sortedCats.length === 0 ? (
-            <p className="text-brown-light text-sm text-center">No data yet</p>
-          ) : (
-            <div className="space-y-3">
-              {sortedCats.map(([cat, count]) => {
-                const pct = visited.length > 0 ? (count / visited.length) * 100 : 0;
-                const color = CAT_COLORS[cat] || '#C4614A';
-                return (
-                  <div key={cat} className="flex items-center gap-3">
-                    <span className="text-base w-6">{CAT_ICONS[cat] || '📍'}</span>
-                    <span className="text-sm text-brown-dark w-20 font-medium capitalize">{cat}</span>
-                    <div className="flex-1 h-2 bg-rose-50 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${pct}%`, backgroundColor: color }}
-                      />
-                    </div>
-                    <span className="text-sm font-bold text-brown-mid w-4 text-right">{count}</span>
-                  </div>
-                );
-              })}
+      {/* Dish leaderboard */}
+      {leaderboardUsedCats.length > 0 && (
+        <section>
+          <h2 className="section-title mb-3">Dish Leaderboard</h2>
+          {leaderboardUsedCats.length > 1 && (
+            <div className="mb-3">
+              <ChipRow>
+                <Chip active={leaderboardCat === 'all'} onClick={() => setLeaderboardCat('all')}>All</Chip>
+                {leaderboardUsedCats.map((cat) => (
+                  <CategoryChip key={cat} category={cat} active={leaderboardCat === cat} onClick={() => setLeaderboardCat(cat)} />
+                ))}
+              </ChipRow>
             </div>
           )}
-        </div>
-
-        {/* Milestones */}
-        <div className="bg-white rounded-2xl shadow-card overflow-hidden">
-          <div className="px-5 pt-5 pb-2">
-            <h2 className="text-xs font-bold text-brown-mid uppercase tracking-wider">Milestones</h2>
+          <div className="panel divide-y divide-line overflow-hidden">
+            {dishLeaderboard.length === 0 && (
+              <p className="px-5 py-4 text-sm text-brown-mid">No rated dishes in this category yet</p>
+            )}
+            {dishLeaderboard.map((entry, i) => (
+              <Link
+                key={`${entry.placeId}-${entry.dish}-${i}`}
+                href={`/place/${entry.placeId}`}
+                className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-rose-50/60"
+              >
+                <span
+                  className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full font-display text-sm font-bold ${
+                    ['bg-amber-400 text-brown-dark', 'bg-[#DDD6D0] text-brown-dark', 'bg-[#D9A07F] text-brown-dark'][i] ?? 'text-brown-light'
+                  }`}
+                >
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-brown-dark">{entry.dish}</p>
+                  <p className="truncate text-sm text-brown-light">{entry.placeName}</p>
+                </div>
+                <span className="flex-shrink-0 font-display text-xl font-semibold tabular-nums text-brown-dark">{entry.rating}</span>
+              </Link>
+            ))}
           </div>
-          {[
-            { emoji: '🎉', label: 'First place', value: first?.name ?? '–', id: first?.id },
-            { emoji: '🆕', label: 'Most recent', value: latest?.name ?? '–', id: latest?.id },
-            { emoji: '📍', label: 'Most visited', value: mostVisited ? `${mostVisited.name}${mostVisited.count > 1 ? ` (${mostVisited.count}x)` : ''}` : '–', id: mostVisited?.id },
-            { emoji: '🏆', label: 'Top category', value: sortedCats[0] ? `${CAT_ICONS[sortedCats[0][0]]} ${sortedCats[0][0]} (${sortedCats[0][1]})` : '–' },
-            { emoji: '📸', label: 'Total photos', value: totalPhotos.toString() },
-          ].map((m, i, arr) => (
-            <div key={m.label} className={`flex items-center gap-3 px-5 py-3.5 ${i < arr.length - 1 ? 'border-b border-rose-50' : ''}`}>
-              <span className="text-xl w-7">{m.emoji}</span>
-              <span className="text-sm text-brown-mid flex-1">{m.label}</span>
-              {m.id ? (
-                <Link href={`/place/${m.id}`} className="text-sm font-semibold text-brown-dark hover:text-primary transition-colors max-w-[140px] truncate">
-                  {m.value} ›
-                </Link>
-              ) : (
-                <span className="text-sm font-semibold text-brown-dark max-w-[140px] truncate">{m.value}</span>
-              )}
-            </div>
-          ))}
-        </div>
+        </section>
+      )}
 
-        {/* Favorites */}
-        <div className="bg-white rounded-2xl shadow-card overflow-hidden">
-          <div className="px-5 pt-5 pb-2">
-            <h2 className="text-xs font-bold text-brown-mid uppercase tracking-wider">★ Favourites</h2>
-          </div>
+      {/* Favorites */}
+      <section>
+        <h2 className="section-title mb-3">Favorites</h2>
+        <div className="panel divide-y divide-line overflow-hidden">
           {favorites.length === 0 ? (
-            <p className="px-5 pb-4 text-sm text-brown-light italic">
-              Tap the ☆ on any journal entry to add it here.
+            <p className="flex items-center gap-2 px-5 py-4 text-sm text-brown-mid">
+              Tap the <Star size={16} className="text-primary" aria-label="star" /> on an entry to add it here
             </p>
           ) : (
-            favorites.map((p, i) => (
-              <Link
-                key={p.id}
-                href={`/place/${p.id}`}
-                className={`flex items-center gap-3 px-5 py-3.5 hover:bg-rose-50 transition-colors ${i < favorites.length - 1 ? 'border-b border-rose-50' : ''}`}
-              >
-                <span className="text-xl">★</span>
-                <span className="text-sm text-brown-dark font-semibold flex-1 truncate">{p.name}</span>
+            favorites.map((p) => (
+              <Link key={p.id} href={`/place/${p.id}`} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-rose-50/60">
+                <CategoryTile category={p.category} size={40} />
+                <span className="min-w-0 flex-1 truncate font-semibold text-brown-dark">{p.name}</span>
                 <StarRating value={p.rating} readonly size="sm" />
               </Link>
             ))
           )}
         </div>
+      </section>
 
-        {/* Dish leaderboard */}
-        {(dishLeaderboard.length > 0 || leaderboardUsedCats.length > 0) && (
-          <div className="bg-white rounded-2xl shadow-card overflow-hidden">
-            <div className="px-5 pt-5 pb-2">
-              <h2 className="text-xs font-bold text-brown-mid uppercase tracking-wider">🏆 Dish Leaderboard</h2>
-              <p className="text-xs text-brown-light mt-0.5">Your highest-rated dishes across all restaurants</p>
-              {leaderboardUsedCats.length > 1 && (
-                <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
-                  {['all', ...leaderboardUsedCats].map((cat) => (
-                    <button
-                      key={cat}
-                      onClick={() => setLeaderboardCat(cat)}
-                      className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border-2 transition-all ${
-                        leaderboardCat === cat
-                          ? 'bg-primary border-primary text-white'
-                          : 'bg-white border-rose-100 text-brown-mid hover:border-rose-300'
-                      }`}
-                    >
-                      {cat === 'all' ? '🗂 All' : `${CAT_ICONS[cat]} ${cat.charAt(0).toUpperCase() + cat.slice(1)}`}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {dishLeaderboard.length === 0 && (
-              <p className="px-5 pb-4 text-sm text-brown-light italic">No rated dishes in this category yet</p>
-            )}
-            {dishLeaderboard.map((entry, i) => {
-              const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : null;
-              const barPct = (entry.rating / 10) * 100;
+      {/* Category breakdown */}
+      {sortedCats.length > 0 && (
+        <section>
+          <h2 className="section-title mb-3">By Category</h2>
+          <div className="panel space-y-4 p-5">
+            {sortedCats.map(([cat, count]) => {
+              const { label, color, icon: Icon } = categoryOf(cat);
               return (
-                <Link
-                  key={`${entry.placeId}-${entry.dish}-${i}`}
-                  href={`/place/${entry.placeId}`}
-                  className={`flex items-center gap-3 px-5 py-3.5 hover:bg-rose-50 transition-colors ${i < dishLeaderboard.length - 1 ? 'border-b border-rose-50' : ''}`}
-                >
-                  <span className="w-6 text-center text-lg flex-shrink-0">
-                    {medal ?? <span className="text-xs font-bold text-brown-light">#{i + 1}</span>}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-brown-dark truncate">{entry.dish}</p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <div className="flex-1 h-1.5 bg-rose-50 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-amber-400 transition-all duration-500"
-                          style={{ width: `${barPct}%` }}
-                        />
-                      </div>
-                      <p className="text-xs text-brown-light truncate flex-shrink-0">{entry.placeName}</p>
-                    </div>
+                <div key={cat} className="flex items-center gap-3">
+                  <Icon size={18} strokeWidth={1.75} color={color} className="flex-shrink-0" aria-hidden />
+                  <span className="w-20 text-sm font-medium text-brown-dark">{label}</span>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-rose-50">
+                    <div className="h-full rounded-full" style={{ width: `${(count / visited.length) * 100}%`, backgroundColor: color }} />
                   </div>
-                  <span className="text-sm font-extrabold text-amber-500 flex-shrink-0">{entry.rating}/10</span>
-                </Link>
+                  <span className="w-5 text-right text-sm font-semibold tabular-nums text-brown-dark">{count}</span>
+                </div>
               );
             })}
           </div>
-        )}
+        </section>
+      )}
 
-        {/* Sign out */}
-        <button
-          onClick={handleSignOut}
-          className="w-full py-3.5 rounded-xl border-2 border-rose-100 text-sm font-semibold text-brown-mid hover:border-rose-300 transition-colors"
-        >
-          Change Couple Code
-        </button>
+      {/* Milestones */}
+      <section>
+        <h2 className="section-title mb-3">Milestones</h2>
+        <dl className="panel divide-y divide-line px-5">
+          {milestones.map(({ icon: Icon, label, value, id }) => (
+            <div key={label} className="flex items-center gap-3 py-4 text-[15px]">
+              <Icon size={18} strokeWidth={1.75} className="flex-shrink-0 text-primary" aria-hidden />
+              <dt className="flex-shrink-0 text-brown-mid">{label}</dt>
+              <dd className="min-w-0 flex-1 truncate text-right font-semibold text-brown-dark">
+                {id ? <Link href={`/place/${id}`} className="hover:text-primary">{value}</Link> : value || '–'}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="text-center">
+        <p className="mb-3 text-sm text-brown-mid">
+          Couple code <span className="font-semibold tracking-wider text-brown-dark">{coupleCode}</span>
+        </p>
+        <button onClick={handleSignOut} className="btn-quiet w-full">Change Couple Code</button>
       </div>
     </div>
   );

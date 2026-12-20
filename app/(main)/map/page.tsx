@@ -4,58 +4,41 @@ import { useState } from 'react';
 import { useCoupleCode } from '../../../hooks/useCoupleCode';
 import { usePlaces } from '../../../hooks/usePlaces';
 import { Category } from '../../../types';
+import { CATEGORIES } from '../../../lib/categories';
+import { CategoryChip, Chip } from '../../../components/ui';
 
 const LeafletMap = dynamic(() => import('../../../components/LeafletMap'), { ssr: false });
 
-const FILTERS: { key: Category | 'all'; emoji: string; label: string }[] = [
-  { key: 'all', emoji: '🗺️', label: 'All' },
-  { key: 'restaurant', emoji: '🍽️', label: 'Restaurant' },
-  { key: 'coffee', emoji: '☕', label: 'Coffee' },
-  { key: 'bakery', emoji: '🥐', label: 'Bakery' },
-  { key: 'bar', emoji: '🍸', label: 'Bar' },
-  { key: 'dessert', emoji: '🍰', label: 'Dessert' },
-  { key: 'brunch', emoji: '🥞', label: 'Brunch' },
-];
-
 export default function MapPage() {
   const { coupleCode } = useCoupleCode();
-  const { visited } = usePlaces(coupleCode);
+  const { visited, loading } = usePlaces(coupleCode);
   const [filter, setFilter] = useState<Category | 'all'>('all');
 
   const filtered = filter === 'all' ? visited : visited.filter((p) => p.category === filter);
 
   return (
-    <div className="relative w-full h-screen flex flex-col">
-      {/* Overlay header */}
-      <div className="absolute top-4 left-4 right-4 z-10 flex flex-col gap-2 pointer-events-none">
-        <div className="bg-white rounded-2xl shadow-card px-4 py-3 pointer-events-auto self-start">
-          <h1 className="text-xl font-extrabold text-brown-dark">Our Map</h1>
-          <p className="text-xs text-brown-mid">{visited.length} places visited</p>
+    <div className="relative -mb-28 h-dvh w-full md:mb-0">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-cream via-cream/80 to-transparent pb-10"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1.5rem)' }}
+      >
+        <div className="flex items-baseline justify-between px-5">
+          <h1 className="page-title">Our Map</h1>
+          <span className="text-sm font-medium text-brown-mid">{filtered.length} {filtered.length === 1 ? 'place' : 'places'}</span>
         </div>
-        {/* Filter chips */}
-        <div className="flex gap-2 overflow-x-auto pb-1 pointer-events-auto no-scrollbar">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold shadow-sm border transition-all ${
-                filter === f.key
-                  ? 'bg-primary text-white border-primary'
-                  : 'bg-white text-brown-mid border-rose-100 hover:border-rose-300'
-              }`}
-            >
-              {f.emoji} {f.label}
-            </button>
+        <div className="no-scrollbar pointer-events-auto mt-4 flex gap-2 overflow-x-auto px-5 py-1">
+          <Chip active={filter === 'all'} onClick={() => setFilter('all')}>All</Chip>
+          {CATEGORIES.map((c) => (
+            <CategoryChip key={c} category={c} active={filter === c} onClick={() => setFilter(c)} />
           ))}
         </div>
       </div>
 
-      <LeafletMap places={filtered} className="flex-1" />
+      <LeafletMap places={filtered} />
 
-      {visited.length === 0 && (
-        <div className="absolute bottom-24 left-4 right-4 z-10 bg-white rounded-2xl shadow-card p-4 text-center">
-          <p className="text-2xl mb-1">📍</p>
-          <p className="text-brown-mid text-sm">No places yet — tap + to add your first!</p>
+      {!loading && visited.length === 0 && (
+        <div className="panel absolute inset-x-5 bottom-32 z-10 p-5 text-center font-medium text-brown-dark md:bottom-8">
+          No places yet. Tap + to add your first.
         </div>
       )}
     </div>
