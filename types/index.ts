@@ -17,6 +17,7 @@ export interface Place {
   latitude: number;
   longitude: number;
   visitDate: string;
+  visitDateChecked?: boolean; // set once someone has confirmed the date by editing the visit
   rating: number;
   notes: string;
   menuItems: MenuItem[];

@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ChevronRight } from 'lucide-react';
 import { Place } from '../types';
 import { categoryOf } from '../lib/categories';
+import { Restaurant } from '../lib/visits';
 import StarRating from './StarRating';
 
 // Fix Leaflet's default icon paths being broken by webpack
@@ -45,11 +46,16 @@ function FitBounds({ places }: { places: Place[] }) {
 }
 
 interface Props {
-  places: Place[];
+  restaurants: Restaurant[];
   className?: string;
 }
 
-export default function LeafletMap({ places, className = '' }: Props) {
+export default function LeafletMap({ restaurants, className = '' }: Props) {
+  const pins = restaurants.map((r) => {
+    const located = r.visits.find((v) => v.latitude !== 0 || v.longitude !== 0);
+    return { ...r, place: located ?? r.latest };
+  });
+
   return (
     <MapContainer
       center={[45.5, -73.57]}
@@ -61,20 +67,23 @@ export default function LeafletMap({ places, className = '' }: Props) {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <FitBounds places={places.filter((p) => p.latitude !== 0 || p.longitude !== 0)} />
-      {places.map((place) =>
+      <FitBounds places={pins.map((p) => p.place).filter((p) => p.latitude !== 0 || p.longitude !== 0)} />
+      {pins.map(({ key, place, latest, rating, visits }) =>
         place.latitude !== 0 || place.longitude !== 0 ? (
           <Marker
-            key={place.id}
+            key={key}
             position={[place.latitude, place.longitude]}
             icon={makeIcon(place.category)}
           >
             <Popup closeButton={false} autoPanPaddingTopLeft={[20, 150]} autoPanPaddingBottomRight={[20, 110]}>
-              <Link href={`/place/${place.id}`} className="flex w-56 items-center gap-2 p-4 !text-brown-dark">
+              <Link href={`/place/${latest.id}`} className="flex w-56 items-center gap-2 p-4 !text-brown-dark">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-display text-base font-semibold">{place.name}</span>
                   <span className="mb-1.5 block truncate text-xs text-brown-light">{place.address}</span>
-                  <StarRating value={place.rating} readonly size="sm" />
+                  <span className="flex items-center gap-2 text-xs text-brown-mid">
+                    <StarRating value={Math.round(rating)} readonly size="sm" />
+                    {visits.length > 1 && `${visits.length} visits`}
+                  </span>
                 </span>
                 <ChevronRight size={18} className="flex-shrink-0 text-primary" aria-hidden />
               </Link>

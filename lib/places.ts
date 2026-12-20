@@ -51,6 +51,11 @@ export async function updatePlace(
   });
 }
 
+// A favorite belongs to the restaurant, so it is kept the same on every visit
+export async function setFavorite(coupleCode: string, visits: Place[], isFavorite: boolean): Promise<void> {
+  await Promise.all(visits.map((v) => updatePlace(coupleCode, v.id, { isFavorite })));
+}
+
 export async function deletePlace(coupleCode: string, id: string): Promise<void> {
   await Promise.race([
     deleteDoc(doc(db, 'couples', coupleCode, 'places', id)),

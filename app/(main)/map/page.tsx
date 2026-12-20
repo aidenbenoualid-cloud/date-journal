@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useCoupleCode } from '../../../hooks/useCoupleCode';
 import { usePlaces } from '../../../hooks/usePlaces';
 import { Category } from '../../../types';
+import { groupByRestaurant } from '../../../lib/visits';
 import { CATEGORIES } from '../../../lib/categories';
 import { CategoryChip, Chip } from '../../../components/ui';
 
@@ -14,7 +15,8 @@ export default function MapPage() {
   const { visited, loading } = usePlaces(coupleCode);
   const [filter, setFilter] = useState<Category | 'all'>('all');
 
-  const filtered = filter === 'all' ? visited : visited.filter((p) => p.category === filter);
+  const restaurants = [...groupByRestaurant(visited).values()];
+  const filtered = filter === 'all' ? restaurants : restaurants.filter((r) => r.latest.category === filter);
 
   return (
     <div className="relative -mb-28 h-dvh w-full md:mb-0">
@@ -34,7 +36,7 @@ export default function MapPage() {
         </div>
       </div>
 
-      <LeafletMap places={filtered} />
+      <LeafletMap restaurants={filtered} />
 
       {!loading && visited.length === 0 && (
         <div className="panel absolute inset-x-5 bottom-32 z-10 p-5 text-center font-medium text-brown-dark md:bottom-8">

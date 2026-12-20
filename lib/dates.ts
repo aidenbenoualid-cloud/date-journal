@@ -17,7 +17,7 @@ export function fmtDate(day: string, options: Intl.DateTimeFormatOptions) {
 const FIXED_AT = Date.UTC(2026, 11, 21, 12);
 
 export function correctVisitDate(place: Place): Place {
-  if (!place.visitDate || !place.createdAt || place.createdAt >= FIXED_AT) return place;
+  if (place.visitDateChecked || !place.visitDate || !place.createdAt || place.createdAt >= FIXED_AT) return place;
   const created = new Date(place.createdAt);
   const addedOn = localDay(created);
   const savedWithUtcDay = place.visitDate === created.toISOString().slice(0, 10) && place.visitDate > addedOn;

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Camera, Clock, Flag, Repeat, Star, Trophy } from 'lucide-react';
+import { Camera, Clock, Flame, Repeat, Star, Trophy, Utensils } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCoupleCode } from '../../../hooks/useCoupleCode';
@@ -8,6 +8,7 @@ import { usePlaces } from '../../../hooks/usePlaces';
 import StarRating from '../../../components/StarRating';
 import { CategoryChip, CategoryTile, Chip, ChipRow, Loading } from '../../../components/ui';
 import { categoryOf } from '../../../lib/categories';
+import { dishesTried, groupByRestaurant, highestRated, longestStreak } from '../../../lib/visits';
 
 export default function StatsPage() {
   const { coupleCode, clearCoupleCode } = useCoupleCode();
@@ -26,16 +27,11 @@ export default function StatsPage() {
   }, {});
   const sortedCats = Object.entries(catCounts).sort((a, b) => b[1] - a[1]);
 
-  const favorites = visited.filter((p) => p.isFavorite);
-  const first = [...visited].sort((a, b) => a.createdAt - b.createdAt)[0];
-
-  const nameCounts = visited.reduce<Record<string, { count: number; id: string; name: string }>>((acc, p) => {
-    const key = p.name.toLowerCase().trim();
-    if (!acc[key]) acc[key] = { count: 0, id: p.id, name: p.name };
-    acc[key].count += 1;
-    return acc;
-  }, {});
-  const mostVisited = Object.values(nameCounts).sort((a, b) => b.count - a.count)[0];
+  const restaurants = [...groupByRestaurant(visited).values()];
+  const favorites = restaurants.filter((r) => r.isFavorite);
+  const mostVisited = [...restaurants].sort((a, b) => b.visits.length - a.visits.length)[0];
+  const topRated = highestRated(restaurants);
+  const streak = longestStreak(visited);
 
   const leaderboardUsedCats = Array.from(new Set(
     visited.flatMap((p) =>
@@ -72,10 +68,11 @@ export default function StatsPage() {
   }
 
   const milestones = [
-    { icon: Flag, label: 'First place', value: first?.name, id: first?.id },
     { icon: Clock, label: 'Most recent', value: latest?.name, id: latest?.id },
-    { icon: Repeat, label: 'Most visited', value: mostVisited && `${mostVisited.name}${mostVisited.count > 1 ? ` (${mostVisited.count}x)` : ''}`, id: mostVisited?.id },
-    { icon: Trophy, label: 'Top category', value: sortedCats[0] && `${categoryOf(sortedCats[0][0]).label} (${sortedCats[0][1]})` },
+    { icon: Repeat, label: 'Most visited', value: mostVisited && `${mostVisited.latest.name} (${mostVisited.visits.length}x)`, id: mostVisited?.latest.id },
+    { icon: Trophy, label: 'Highest rated', value: topRated && `${topRated.latest.name} (${topRated.rating.toFixed(1)})`, id: topRated?.latest.id },
+    { icon: Flame, label: 'Longest streak', value: `${streak} ${streak === 1 ? 'week' : 'weeks'}` },
+    { icon: Utensils, label: 'Dishes tried', value: dishesTried(restaurants).toString() },
     { icon: Camera, label: 'Total photos', value: totalPhotos.toString() },
   ];
 
@@ -86,16 +83,20 @@ export default function StatsPage() {
       <div>
         <h1 className="page-title">Our Story</h1>
         <div className="mt-6 rounded-3xl bg-primary p-6 text-white shadow-float">
-          <p className="font-display text-7xl font-bold leading-none tracking-tighter">{visited.length}</p>
-          <p className="mt-1 text-lg font-medium">{visited.length === 1 ? 'place' : 'places'} together</p>
-          <div className="mt-6 flex gap-10 border-t border-white/25 pt-4">
+          <p className="font-display text-7xl font-bold leading-none tracking-tighter">{restaurants.length}</p>
+          <p className="mt-1 text-lg font-medium">{restaurants.length === 1 ? 'place' : 'places'} together</p>
+          <div className="mt-6 grid grid-cols-3 gap-4 border-t border-white/25 pt-4">
+            <div>
+              <p className="font-display text-2xl font-semibold">{visited.length}</p>
+              <p className="text-sm">{visited.length === 1 ? 'Visit' : 'Visits'}</p>
+            </div>
             <div>
               <p className="font-display text-2xl font-semibold">{avgRating}</p>
-              <p className="text-sm">Average rating</p>
+              <p className="text-sm">Avg rating</p>
             </div>
             <div>
               <p className="font-display text-2xl font-semibold">{wishlist.length}</p>
-              <p className="text-sm">On the wishlist</p>
+              <p className="text-sm">Wishlist</p>
             </div>
           </div>
         </div>
@@ -152,11 +153,11 @@ export default function StatsPage() {
               Tap the <Star size={16} className="text-primary" aria-label="star" /> on an entry to add it here
             </p>
           ) : (
-            favorites.map((p) => (
-              <Link key={p.id} href={`/place/${p.id}`} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-rose-50/60">
+            favorites.map(({ key, latest: p, rating }) => (
+              <Link key={key} href={`/place/${p.id}`} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-rose-50/60">
                 <CategoryTile category={p.category} size={40} />
                 <span className="min-w-0 flex-1 truncate font-semibold text-brown-dark">{p.name}</span>
-                <StarRating value={p.rating} readonly size="sm" />
+                <StarRating value={Math.round(rating)} readonly size="sm" />
               </Link>
             ))
           )}

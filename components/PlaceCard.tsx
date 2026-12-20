@@ -5,18 +5,23 @@ import { Place } from '../types';
 import StarRating from './StarRating';
 import { CategoryTile, IconButton } from './ui';
 import { useCoupleCode } from '../hooks/useCoupleCode';
-import { updatePlace } from '../lib/places';
+import { setFavorite } from '../lib/places';
+import { Restaurant } from '../lib/visits';
 import { PRICE, categoryOf } from '../lib/categories';
 import { fmtDate } from '../lib/dates';
 
-export default function PlaceCard({ place }: { place: Place }) {
+export default function PlaceCard({ place, restaurant }: { place: Place; restaurant?: Restaurant }) {
   const { coupleCode } = useCoupleCode();
   const { label, color, icon: Icon } = categoryOf(place.category);
   const [firstDish, ...otherDishes] = place.menuItems;
 
+  const visits = restaurant?.visits ?? [place];
+  const visitNumber = visits.length - visits.findIndex((v) => v.id === place.id);
+  const isFavorite = restaurant?.isFavorite ?? !!place.isFavorite;
+
   function toggleFavorite() {
     if (!coupleCode) return;
-    updatePlace(coupleCode, place.id, { isFavorite: !place.isFavorite });
+    setFavorite(coupleCode, visits, !isFavorite);
   }
 
   return (
@@ -47,6 +52,7 @@ export default function PlaceCard({ place }: { place: Place }) {
             {label}
           </span>
           <span>{PRICE[place.priceRange]}</span>
+          {visits.length > 1 && <span>Visit {visitNumber}</span>}
           {place.occasion && <span className="font-medium text-amber-600">{place.occasion}</span>}
         </div>
 
@@ -60,14 +66,14 @@ export default function PlaceCard({ place }: { place: Place }) {
       </div>
 
       <IconButton
-        label={place.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
         onClick={toggleFavorite}
         className="absolute right-2 top-2 z-10"
       >
         <Star
           size={20}
           strokeWidth={1.75}
-          className={place.isFavorite ? 'fill-primary text-primary' : 'text-rose-300'}
+          className={isFavorite ? 'fill-primary text-primary' : 'text-rose-300'}
           aria-hidden
         />
       </IconButton>

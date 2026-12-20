@@ -1,11 +1,13 @@
 'use client';
 import { useState } from 'react';
-import { BookOpen, Search, Star, X } from 'lucide-react';
+import { BookOpen, ChevronDown, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { useCoupleCode } from '../../../hooks/useCoupleCode';
 import { usePlaces } from '../../../hooks/usePlaces';
 import PlaceCard from '../../../components/PlaceCard';
 import { Chip, CategoryChip, ChipRow, EmptyState, Loading } from '../../../components/ui';
+import { categoryOf } from '../../../lib/categories';
 import { fmtDate } from '../../../lib/dates';
+import { groupByRestaurant, restaurantKey } from '../../../lib/visits';
 import { Place } from '../../../types';
 
 function groupByMonth(places: Place[]) {
@@ -23,6 +25,14 @@ export default function JournalPage() {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
   const [ratingFilter, setRatingFilter] = useState(0);
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const restaurants = groupByRestaurant(visited);
+  const activeFilters = [
+    catFilter !== 'all' && categoryOf(catFilter).label,
+    ratingFilter !== 0 && `${ratingFilter} star${ratingFilter > 1 ? 's' : ''}`,
+  ].filter(Boolean).join(', ');
 
   const usedCats = Array.from(new Set(visited.map((p) => p.category)));
 
@@ -43,7 +53,7 @@ export default function JournalPage() {
     <div className="page">
       <div className="flex items-baseline justify-between">
         <h1 className="page-title">Our Journal</h1>
-        <span className="text-sm font-medium text-brown-mid">{visited.length} {visited.length === 1 ? 'place' : 'places'}</span>
+        <span className="text-sm font-medium text-brown-mid">{visited.length} {visited.length === 1 ? 'visit' : 'visits'}</span>
       </div>
 
       <div className="relative mt-6">
@@ -67,7 +77,31 @@ export default function JournalPage() {
         )}
       </div>
 
-      <div className="mt-3 space-y-1">
+      <div className="mt-2 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+          aria-expanded={filtersOpen}
+          aria-controls="journal-filters"
+          className="-ml-1 flex min-w-0 items-center gap-2 px-1 py-2.5 text-[15px] font-semibold text-brown-dark"
+        >
+          <SlidersHorizontal size={17} className="flex-shrink-0 text-primary" aria-hidden />
+          Filters
+          {activeFilters && <span className="truncate font-medium text-primary">{activeFilters}</span>}
+          <ChevronDown size={18} className={`flex-shrink-0 text-brown-light transition-transform ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+        {activeFilters && (
+          <button
+            type="button"
+            onClick={() => { setCatFilter('all'); setRatingFilter(0); }}
+            className="px-1 py-2.5 text-sm font-semibold text-brown-mid hover:text-primary"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      <div id="journal-filters" hidden={!filtersOpen} className="space-y-1">
         {usedCats.length > 1 && (
           <ChipRow>
             <Chip active={catFilter === 'all'} onClick={() => setCatFilter('all')}>All</Chip>
@@ -97,7 +131,7 @@ export default function JournalPage() {
           ? <EmptyState icon={BookOpen} title="Your journal is empty" hint="Tap + to add your first place." />
           : <EmptyState icon={Search} title="No matches" hint="Try a different search or filter." />
       ) : (
-        <div className="mt-8 space-y-8">
+        <div className="mt-5 space-y-8">
           {Object.entries(groups).map(([month, places]) => (
             <section key={month}>
               <div className="mb-3 flex items-baseline justify-between">
@@ -105,7 +139,7 @@ export default function JournalPage() {
                 <span className="text-sm text-brown-light">{places.length}</span>
               </div>
               <div className="panel divide-y divide-line overflow-hidden">
-                {places.map((p) => <PlaceCard key={p.id} place={p} />)}
+                {places.map((p) => <PlaceCard key={p.id} place={p} restaurant={restaurants.get(restaurantKey(p.name))} />)}
               </div>
             </section>
           ))}

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { subscribePlaces } from '../lib/places';
 import { correctVisitDate } from '../lib/dates';
+import { newestFirst } from '../lib/visits';
 import { Place } from '../types';
 
 export function usePlaces(coupleCode: string | null) {
@@ -16,7 +17,7 @@ export function usePlaces(coupleCode: string | null) {
     }
     setLoading(true);
     const unsub = subscribePlaces(coupleCode, (data) => {
-      setPlaces(data.map(correctVisitDate).sort((a, b) => b.visitDate.localeCompare(a.visitDate)));
+      setPlaces(data.map(correctVisitDate).sort(newestFirst));
       setLoading(false);
     });
     return unsub;
